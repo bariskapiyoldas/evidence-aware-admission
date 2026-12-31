@@ -32,11 +32,59 @@ Reitblatt *et al.* [4] distinguish per-packet and per-flow consistency during ne
 
 Zhao and Zhang [8] address outstanding claims, uncertain operations and reconciliation after recovery. The individual Internet-Draft [9] and its accompanying prototype examine the reuse of old-path capacity. Here we quantify how the timing and validity of backlog reports affect that decision. The model introduces no PCEP extensions.
 
+## Notation and Definitions
+
+### Resource and time
+
+| Symbol | Definition | Unit or range |
+| --- | --- | --- |
+| C | Usable capacity of the protected link | Gbit/s |
+| B | Upper bound on continuing traffic | Gbit/s |
+| N | Upper bound on the additional demand if admitted | Gbit/s |
+| Δ | Duration of one accounting interval | 1 s |
+| t, k | Decision boundary and an interval considered in the proof | k ≥ t |
+| f | Boundary from which the fence certifies that all injections have stopped | 0 in the model |
+| Q<sub>i</sub>(t) | Actual backlog at source i at the beginning of interval t | Gbit |
+| r<sub>i</sub> | Enforced rate cap for source i | Gbit/s |
+| d<sub>i</sub>(t) | Volume offered by source i during interval t | Gbit |
+
+### Telemetry report
+
+Each report has six fields, written in the order **(i, e, s, τ, a, q)**. The example below describes a report from source 1 for link A.
+
+| Field | Definition | Example |
+| --- | --- | --- |
+| i | Source identifier | 1 |
+| e | Decision epoch to which the observation belongs | 2 |
+| s | Resource covered by the observation | link-A |
+| τ | Boundary at which the backlog was observed | 10 |
+| a | Boundary at which the controller received the report | 12 |
+| q | Reported upper bound on the backlog at τ | 15 Gbit |
+
+At boundary 11 the controller cannot use this report because it has yet to arrive. At boundary 12 it can use the report if the fence and validation conditions in Section III hold. The value 15 Gbit bounds the backlog at boundary 10. It does not imply that 15 Gbit remains at boundary 12.
+
+### Admission and evaluation
+
+| Symbol | Definition | Unit or range |
+| --- | --- | --- |
+| ℛ<sub>i</sub>(t) | Usable reports for source i received by boundary t | Set of reports |
+| j, q<sub>j</sub> | A report in that set and its reported backlog bound | Report index and Gbit |
+| u<sub>i</sub>(t) | Rate bound for a single residual source | Gbit/s |
+| U(t) | Sum of all residual rate bounds. A policy subscript identifies the rule used to compute the sum. | Gbit/s |
+| L | Maximum delivery delay for a surviving report | Intervals |
+| p | Probability that an observation is lost | 0 to 1 |
+| g | Step size used to round backlog observations upward | Gbit |
+| T | Time of first admission, if observed | s |
+| H | Observation horizon | 24 s |
+| W | Restricted waiting time, equal to H if no admission occurs within the horizon | s |
+
+The five policies are path acknowledgement (PA), all-drain (AD), component-drain (CD), validated bound (VB) and unchecked bound (UB). Section III.C specifies how each policy uses the reports.
+
 ## III. Model and Admission Invariant
 
 ### A. Resource, sources and trust assumptions
 
-Consider one directed resource and discrete intervals of duration $`\Delta=1`$ s. All rates are interval-average offered rates in Gbit/s; residual backlog is measured in Gbit. The fixed usable capacity is $`C`$, continuing load is bounded by $`B`$, and a single proposed persistent incremental demand is bounded by $`N`$. Two residual sources $`i\in\{1,2\}`$ upstream of the resource have nonnegative true backlog $`Q_i(t)`$ at the beginning of interval $`t`$. Each has an independently enforced contribution cap $`r_i`$. Let $`d_i(t)`$ denote the amount that the source offers to the resource during that interval:
+Consider one directed resource and discrete intervals of duration Δ = 1 s. All rates are interval-average offered rates in Gbit/s; residual backlog is measured in Gbit. The fixed usable capacity is C, continuing load is bounded by B, and a single proposed persistent incremental demand is bounded by N. Two residual sources i ∈ {1,2} upstream of the resource have nonnegative true backlog Q<sub>i</sub>(t) at the beginning of interval t. Each has an independently enforced contribution cap r<sub>i</sub>. Let d<sub>i</sub>(t) denote the amount that the source offers to the resource during that interval:
 
 <p align="center">
   <picture>
@@ -47,13 +95,15 @@ Consider one directed resource and discrete intervals of duration $`\Delta=1`$ s
 
 These sources represent outstanding work upstream, not a measured hardware output queue. Offered load may exceed resource capacity; the model does not determine packet drops or the actual service discipline of the shared resource.
 
-A *fence* certifies cessation of injections into all modeled residual sources from boundary $`f=0`$ onward, including pending actions that might otherwise reinject traffic. No replication or new residual arrival is permitted after a valid fence. We assume the source set is complete, the rate caps remain in force, and contributions refer to the same resource, direction and interval. Admission is serialized and the new demand persists. A fence is an abstract trusted input to the controller, not a mechanism constructed or authenticated by this work. Without it, the controller cannot infer cessation.
+A *fence* certifies cessation of injections into all modeled residual sources from boundary f = 0 onward, including pending actions that might otherwise reinject traffic. No replication or new residual arrival is permitted after a valid fence. We assume the source set is complete, the rate caps remain in force, and contributions refer to the same resource, direction and interval. Admission is serialized and the new demand persists. A fence is an abstract trusted input to the controller, not a mechanism constructed or authenticated by this work. Without it, the controller cannot infer cessation.
 
-A report $`(i,e,s,\tau,a,q)`$ contains a source, decision epoch, resource scope, observation boundary, arrival boundary and conservative backlog estimate. For a truthful report, $`q\ge Q_i(\tau)`$. A report is usable at $`t`$ only after receipt and fence confirmation, if it is authenticated, has current epoch and scope, identifies a known source, has $`f\le\tau\le a\le t`$, and its value is nonnegative. Authentication and timestamps are modeled as validatable metadata rather than cryptographic or clock synchronization services. A delayed report is not automatically stale in the semantic sense: monotonic backlog after cessation allows an older post-fence observation to bound a later interval.
+A truthful report satisfies q ≥ Q<sub>i</sub>(τ). The controller can use a report at boundary t only after receiving it and confirming the fence. It checks that the report is authenticated, identifies a known source, matches the current epoch and resource, and carries a nonnegative estimate. The timestamps must satisfy f ≤ τ ≤ a ≤ t.
+
+The model treats authentication and timestamps as input metadata. It assumes that the receiver can validate them. Once injection has stopped, the backlog cannot grow. An observation made after cessation can therefore bound a later backlog even if another report arrives first.
 
 ### B. Causal upper bound and persistence
 
-Let $`\mathcal{R}_i(t)`$ contain usable reports for source $`i`$ that have arrived by $`t`$. Define
+Let ℛ<sub>i</sub>(t) contain usable reports for source i that have arrived by t. Define
 
 <p align="center">
   <picture>
@@ -62,7 +112,7 @@ Let $`\mathcal{R}_i(t)`$ contain usable reports for source $`i`$ that have arriv
   </picture>
 </p>
 
-where the minimum over an empty set is infinity. Without a valid fence, $`u_i(t)=r_i`$. The old contribution bound is $`U(t)=\sum_i u_i(t)`$, and the test is
+where the minimum over an empty set is infinity. Without a valid fence, u<sub>i</sub>(t) = r<sub>i</sub>. The old contribution bound is U(t) = ∑<sub>i</sub> u<sub>i</sub>(t), and the test is
 
 <p align="center">
   <picture>
@@ -73,39 +123,39 @@ where the minimum over an empty set is infinity. Without a valid fence, $`u_i(t)
 
 When a source has no usable report, the controller reserves its full rate cap.
 
-*Proposition:* Under the assumptions above, admission by (3) at time $`t`$ is sufficient to avoid excess interval-average offered load for all subsequent modeled intervals while the assumptions remain true.
+*Proposition:* Under the assumptions above, admission by (3) at time t is sufficient to avoid excess interval-average offered load for all subsequent modeled intervals while the assumptions remain true.
 
-*Proof:* Once the fence is valid, $`Q_i(k+1)=Q_i(k)-d_i(k)`$. For every received post-fence report and $`k\ge t`$, $`Q_i(k)\le Q_i(\tau)\le q_j`$. Equation (1) implies $`d_i(k)/\Delta\le u_i(t)`$ even if the actual offered rate increases between intervals. With no usable report, the enforced cap alone supplies this inequality. Adding the independent bounds gives $`B+N+\sum_i d_i(k)/\Delta\le B+N+U(t)\le C`$. No subtraction of unobserved service is needed. $`\square`$
+*Proof:* Once the fence is valid, Q<sub>i</sub>(k + 1) = Q<sub>i</sub>(k) − d<sub>i</sub>(k). For every received post-fence report and k ≥ t, Q<sub>i</sub>(k) ≤ Q<sub>i</sub>(τ) ≤ q<sub>j</sub>. Equation (1) implies d<sub>i</sub>(k)/Δ ≤ u<sub>i</sub>(t) even if the actual offered rate increases between intervals. With no usable report, the enforced cap alone supplies this inequality. Adding the independent bounds gives B + N + ∑<sub>i</sub> d<sub>i</sub>(k)/Δ ≤ B + N + U(t) ≤ C. No subtraction of unobserved service is needed. □
 
 The guarantee depends on the evidence behind each bound. An omitted source, an unenforced cap, an underestimated backlog or a command that resumes injection can invalidate it. A change of generation or resource requires the coordinator to recompute the bound. The proposition leaves open how to revoke an operation that has already started.
 
 ### C. Comparison policies
 
-We evaluate five rules. All use the same $`B,N,C`$; admission becomes permanent on the first feasible boundary. All except the acknowledgement baseline receive the same report stream.
+We evaluate five rules. All use the same B,N,C; admission becomes permanent on the first feasible boundary. All except the acknowledgement baseline receive the same report stream.
 
 - *Path acknowledgement (PA):* sets the old claim to zero at boundary zero, deliberately optimistic.
 
-- *All-drain (AD):* retains $`r_1+r_2`$ until usable zero-backlog reports exist for both sources.
+- *All-drain (AD):* retains r<sub>1</sub> + r<sub>2</sub> until usable zero-backlog reports exist for both sources.
 
-- *Component-drain (CD):* retains $`r_i`$ for each source until its own usable zero report arrives. Once zero is confirmed, that component contributes zero.
+- *Component-drain (CD):* retains r<sub>i</sub> for each source until its own usable zero report arrives. Once zero is confirmed, that component contributes zero.
 
 - *Validated bound (VB):* applies (2) with all validation and cessation checks.
 
 - *Unchecked bound (UB):* accepts nonnegative reports for known source identifiers without validating fence, epoch, scope or timestamps, retaining the minimum reported value. This is a negative control, not a behavior attributed to any real protocol.
 
-Because CD retains either the full cap or zero whereas VB may use a positive smaller bound, $`U_{\mathrm{VB}}(t)\le U_{\mathrm{CD}}(t)\le U_{\mathrm{AD}}(t)`$. Hence VB cannot admit later than CD in this model; the magnitude of the difference and effects of information quality are empirical questions rather than claims of a novel optimal scheduling algorithm.
+Because CD retains either the full cap or zero whereas VB may use a positive smaller bound, U<sub>VB</sub>(t) ≤ U<sub>CD</sub>(t) ≤ U<sub>AD</sub>(t). Hence VB cannot admit later than CD in this model; the magnitude of the difference and effects of information quality are empirical questions rather than claims of a novel optimal scheduling algorithm.
 
 ## IV. Experimental Method
 
 ### A. Workload and report generation
 
-The resource capacity is $`C=100`$, $`B=57`$, $`N=20`$, and $`r_1=r_2=19`$ Gbit/s. Each trial has 24 one-second intervals. Initial backlogs are independently sampled from integers $`0`$ to $`150`$ Gbit inclusive. At each step each source independently samples an integer offered service opportunity uniformly from $`0`$ to $`19`$ Gbit; actual contribution is the smaller of this opportunity and remaining backlog. We allow zero service in a slot: the prior observation cannot be tightened by assuming a positive depletion rate.
+The resource capacity is C = 100, B = 57, N = 20, and r<sub>1</sub> = r<sub>2</sub> = 19 Gbit/s. Each trial has 24 one-second intervals. Initial backlogs are independently sampled from integers 0 to 150 Gbit inclusive. At each step each source independently samples an integer offered service opportunity uniformly from 0 to 19 Gbit; actual contribution is the smaller of this opportunity and remaining backlog. We allow zero service in a slot: the prior observation cannot be tightened by assuming a positive depletion rate.
 
-Every reporting period, each visible source produces a backlog observation rounded upward to a multiple of $`g`$ Gbit. Each observation is independently lost with probability $`p`$; surviving reports are delivered with an integer delay sampled uniformly from $`0`$ to $`L`$ intervals. Delays can cause reordering. Observations are generated before that interval's service. The simulator creates a trace containing actual contributions, scheduled reports and fence receipt. A separate controller sees reports only at delivery; reports received before fence confirmation are buffered until it arrives. It sees neither the actual contribution array nor the backlog generator's state. No queue-drain oracle is used by the validated policies.
+Every reporting period, each visible source produces a backlog observation rounded upward to a multiple of g Gbit. Each observation is independently lost with probability p; surviving reports are delivered with an integer delay sampled uniformly from 0 to L intervals. Delays can cause reordering. Observations are generated before that interval's service. The simulator creates a trace containing actual contributions, scheduled reports and fence receipt. A separate controller sees reports only at delivery; reports received before fence confirmation are buffered until it arrives. It sees neither the actual contribution array nor the backlog generator's state. No queue-drain oracle is used by the validated policies.
 
 **Table I.** Telemetry and recovery configurations
 
-| Case | Period (s) | $`L`$ (s) | $`p`$ | $`g`$ (Gbit) | Variation |
+| Case | Period (s) | L (s) | p | g (Gbit) | Variation |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | Nominal | 2 | 3 | 0.10 | 5 | Fence at 2 s |
 | Fast | 1 | 1 | 0 | 5 | Fence at 2 s |
@@ -116,13 +166,13 @@ Every reporting period, each visible source produces a backlog observation round
 | Scope | 2 | 3 | 0.10 | 5 | Other-link zeros |
 | No fence | 2 | 3 | 0.10 | 5 | Reinjection + stale |
 
-Table I specifies eight configurations. The stale case adds zero reports from the previous epoch at boundary zero; the scope case adds current-epoch zeros for another link. In the missing case, the second source is never observed. The no-fence case omits the cessation certificate, includes old-epoch zeros, and adds $`60`$ Gbit to each source at boundaries 4, 10 and 16. Even during injection the global per-source caps remain enforced. This tests withholding admission when snapshot validity is unknown, not Byzantine compromise.
+Table I specifies eight configurations. The stale case adds zero reports from the previous epoch at boundary zero; the scope case adds current-epoch zeros for another link. In the missing case, the second source is never observed. The no-fence case omits the cessation certificate, includes old-epoch zeros, and adds 60 Gbit to each source at boundaries 4, 10 and 16. Even during injection the global per-source caps remain enforced. This tests withholding admission when snapshot validity is unknown, not Byzantine compromise.
 
-Each configuration uses 1,000 cases for each of seeds 2027, 2028 and 2029. Workload random streams are separated from observation streams and matched across configurations, except for explicitly injected traffic. All policies see exactly the same trace per case. This yields 24,000 scenario configurations and 120,000 policy evaluations, with repeated workload realizations across configuration comparisons, not 24,000 independent network incidents. An additional headroom sweep uses nominal traces of seed 2027 and varies $`N\in\{10,20,30,35,40\}`$ Gbit/s, preserving all other conditions.
+Each configuration uses 1,000 cases for each of seeds 2027, 2028 and 2029. Workload random streams are separated from observation streams and matched across configurations, except for explicitly injected traffic. All policies see exactly the same trace per case. This yields 24,000 scenario configurations and 120,000 policy evaluations, with repeated workload realizations across configuration comparisons, not 24,000 independent network incidents. An additional headroom sweep uses nominal traces of seed 2027 and varies N ∈ {10,20,30,35,40} Gbit/s, preserving all other conditions.
 
 ### B. Metrics and reproducibility
 
-An exceedance occurs when the sum of continuing and old offered load, plus the admitted new demand, exceeds $`C`$. We report cases with at least one exceedance, regardless of the number of violating intervals. We record the first admission boundary $`T`$ and restricted waiting time $`W=\min(T,H)`$ with $`H=24`$ s, assigning $`W=H`$ to a case not admitted within the observation window. This includes censored cases; it does not estimate unrestricted mean time. We also record invalid claim intervals ($`U(t)`$ below actual old contribution) and delivered report counts; a bad claim does not necessarily cause capacity exceedance.
+An exceedance occurs when the sum of continuing and old offered load, plus the admitted new demand, exceeds C. We report cases with at least one exceedance, regardless of the number of violating intervals. We record the first admission boundary T and restricted waiting time W = min(T,H) with H = 24 s, assigning W = H to a case not admitted within the observation window. This includes censored cases; it does not estimate unrestricted mean time. We also record invalid claim intervals (U(t) below actual old contribution) and delivered report counts; a bad claim does not necessarily cause capacity exceedance.
 
 The [Python implementation](recovery_evidence.py) generates the per-case CSV files from the published seeds. The [reproduction instructions](REPRODUCIBILITY.md) describe how to run the experiments and verify the output using the Python standard library. Five tests check the separation between controller observations and simulator state, malformed reports, stale zero readings, monotonicity with missing observations, and safety and policy ordering across 800 additional paired scenarios. The tests exercise the same implementation and assume that valid observations bound the actual backlog.
 
@@ -132,7 +182,7 @@ The [Python implementation](recovery_evidence.py) generates the per-case CSV fil
 
 **Table II.** Nominal results, 1,000 cases, seed 2027
 
-| Policy | Exceedance cases | Exceedance intervals | Admitted cases | Mean $`W`$ (s) |
+| Policy | Exceedance cases | Exceedance intervals | Admitted cases | Mean W (s) |
 | --- | ---: | ---: | ---: | ---: |
 | PA | 707 | 1461 | 1000 | 0.000 |
 | AD | 0 | 0 | 997 | 13.587 |
@@ -144,7 +194,7 @@ In the nominal run, immediate release led to excess load in 707 of 1,000 cases (
 
 The remaining difference between CD and VB averaged 0.109 seconds, or approximately 1.35% of the CD mean. A normal approximation gave a paired 95% interval of 0.081 to 0.137 seconds for this difference under the synthetic workload generator. The corresponding mean differences were 0.096 seconds for seed 2028 and 0.089 seconds for seed 2029.
 
-The small nominal improvement is explainable: available headroom for residual traffic is $`C-B-N=23`$ Gbit/s. One fully drained source leaves a claim of only 19 Gbit/s. For finer bounds to beat CD, both sources must still lack zero observations and the sum of quantitative bounds must be at most 23. The 5-Gbit quantizer and headroom make this a relatively narrow opportunity. The benefit should not be generalized to every demand or topology.
+The small nominal improvement is explainable: available headroom for residual traffic is C − B − N = 23 Gbit/s. One fully drained source leaves a claim of only 19 Gbit/s. For finer bounds to beat CD, both sources must still lack zero observations and the sum of quantitative bounds must be at most 23. The 5-Gbit quantizer and headroom make this a relatively narrow opportunity. The benefit should not be generalized to every demand or topology.
 
 ### B. Evidence quality and failure cases
 
@@ -172,7 +222,7 @@ Without a trusted fence, the three validated policies retained the full 38 Gbit/
 
 ### C. Headroom dependence
 
-Fig. 1 shows the headroom sweep. At $`N=10`$ Gbit/s, CD has mean restricted wait 8.093 s, compared with 6.941 s for VB. At $`N=30`$, residual headroom is 13 Gbit/s, so even one remaining full component claim precludes admission; CD and AD wait 13.587 s, whereas VB waits 12.479 s. At $`N=35`$, VB waits 13.013 s, and at $`N=40`$ all three validated rules wait 13.587 s. None exceeds capacity. The advantage is not monotone in demand: if only zero can fit the budget because of quantization, finer accounting degenerates to binary drain.
+Fig. 1 shows the headroom sweep. At N = 10 Gbit/s, CD has mean restricted wait 8.093 s, compared with 6.941 s for VB. At N = 30, residual headroom is 13 Gbit/s, so even one remaining full component claim precludes admission; CD and AD wait 13.587 s, whereas VB waits 12.479 s. At N = 35, VB waits 13.013 s, and at N = 40 all three validated rules wait 13.587 s. None exceeds capacity. The advantage is not monotone in demand: if only zero can fit the budget because of quantization, finer accounting degenerates to binary drain.
 
 ## VI. Discussion and Limitations
 
