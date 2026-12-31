@@ -1,0 +1,9 @@
+cff-version: 1.2.0
+message: "Cite this repository when reusing the simulation or its data."
+type: software
+title: "Evidence-Aware Admission During Network Recovery"
+authors:
+  - family-names: "Kapıyoldaş"
+    given-names: "Barış"
+repository-code: "https://github.com/bariskapiyoldas/evidence-aware-admission"
+license: Apache-2.0
