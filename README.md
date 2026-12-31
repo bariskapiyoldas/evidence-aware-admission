@@ -3,30 +3,34 @@
 **[Barış Kapıyoldaş](https://github.com/bariskapiyoldas)** · Author and Developer  
 Independent Researcher, Türkiye · <kapiyoldas.baris@gmail.com>
 
-> Author’s manuscript · Submitted to *IEEE Networking Letters* on 30 December 2026.  
+> Edited web edition · [Original manuscript text](https://github.com/bariskapiyoldas/evidence-aware-admission/blob/8d564da2a2411a32bd2cb6d923d74c8468c30078/README.md) · Submitted to *IEEE Networking Letters* on 30 December 2026.  
 > [Code](recovery_evidence.py) · [Data](results/) · [Reproduction instructions](REPRODUCIBILITY.md) · [Software citation](CITATION.cff)
 
 ## Abstract
 
-A forwarding-path change does not establish that residual traffic has stopped consuming an old resource. We study recovery admission using delayed, provenance-checked backlog observations and enforced per-source rate caps. A conservative bound remains valid after certified cessation of injections, even with reordered observations. Across 24,000 synthetic scenario configurations, five policies expose the trade-off between capacity safety and waiting time. Component-wise drain confirmation captures most of the benefit in nominal conditions; finer bounds sometimes improve it, but missing cessation evidence blocks admission. The results characterize model behavior, not operational router performance.
+A router can confirm a path change while packets on the old path still occupy capacity. We ask when a recovery coordinator can safely admit a new demand using delayed reports of the remaining backlog. Once all sources have stopped accepting new traffic, a conservative backlog estimate and an enforced rate cap bound each source’s future contribution, even if reports arrive out of order.
+
+We compared five admission policies across 24,000 synthetic scenario configurations. In the nominal experiment, confirming that individual sources had drained reduced mean restricted waiting time from 13.587 to 8.093 seconds. Quantitative backlog bounds reduced it further to 7.984 seconds. The additional benefit depended on the capacity available for residual traffic. When the controller could not establish that injection had stopped, all three validated policies deferred admission throughout the observation period.
 
 **Index Terms** — Traffic engineering, network recovery, admission control, telemetry, capacity accounting, consistent network updates.
 
 ## I. Introduction
 
-After a traffic-engineering (TE) recovery operation, a selected-path acknowledgement can arrive before all traffic admitted to the previous path has ceased contributing load to a shared resource. A replacement coordinator may therefore reconstruct forwarding state without having a sufficient bound on residual consumption. Treating a path change as immediate capacity release is unsafe whenever old and new loads overlap beyond available headroom. Conversely, withholding the entire old allocation until every residual source is confirmed empty may delay otherwise feasible operations.
+Consider a 100 Gbit/s link carrying 57 Gbit/s of continuing traffic and up to 38 Gbit/s from a flow that is moving to another path. A new request needs 20 Gbit/s. Once the ingress acknowledges the path change, the apparent load after admission is 77 Gbit/s. If packets from the old flow still reach the link at the previous rate, the offered load can reach 115 Gbit/s.
 
-Consider a directed resource of capacity $`100`$ Gbit/s with $`57`$ Gbit/s continuing load, up to $`38`$ Gbit/s old contribution, and a new $`20`$ Gbit/s demand. Releasing the old claim solely on path selection makes the total appear to be $`77`$ Gbit/s, whereas overlapping offered load can reach $`115`$ Gbit/s. The issue concerns admission semantics rather than shortest-path selection, forwarding consistency alone, or computation of an optimal update schedule.
+For a traffic engineering (TE) coordinator taking over during recovery, the decision turns on the 23 Gbit/s left after accounting for continuing traffic and the new request. The coordinator can admit as soon as it can establish that residual traffic will stay within that margin. Waiting for every queue to empty may postpone admission unnecessarily.
 
-This letter asks what evidence is sufficient to lower an outstanding capacity claim when residual sources have stopped accepting traffic but their states are observed asynchronously. It distinguishes complete and per-component drain confirmation from quantitative upper bounds. The contributions are: (i) a conditional, future-interval admission invariant using nonincreasing residual backlogs and enforced source envelopes; (ii) a causal discrete-time implementation separating delivered observations from simulator ground truth; and (iii) paired policy comparisons including missing observations, stale and wrongly scoped reports, and unresolved cessation. The comparison deliberately includes a stronger per-component binary baseline. The result is not a new PCEP extension or a claim of a deployable router measurement method.
+We derive a sufficient condition for admission from two properties of the residual sources. Their backlogs cannot grow after injection stops, and each source has an enforced rate cap. We then evaluate the condition in a discrete-time simulation. The controller sees only reports that have arrived by the time it makes a decision. The simulator uses the underlying queues to assess that decision.
+
+The comparison includes two ways of confirming drain. One waits for all sources to empty. The other releases each source’s claim separately. Comparing quantitative bounds with the second policy isolates the benefit of knowing how much traffic remains. We also examine missing observations, reports from the wrong generation or link, and uncertainty about whether injection has stopped.
 
 ## II. Related Work
 
-RSVP-TE specifies resource reservation and make-before-break behavior [1]. Stateful PCEP supports LSP delegation and synchronization [2], [3]. Its reconstruction of LSP state is relevant to authority and allocation accounting; whether such state also bounds residual traffic depends on the implementation and assumptions about traffic already in flight.
+RSVP-TE specifies resource reservation and make-before-break behavior [1]. Stateful PCEP supports LSP delegation and synchronization [2], [3]. A coordinator can use this state to reconstruct who controls an LSP and which resources it reserves. Inferring a bound on traffic still in flight requires additional assumptions about the implementation.
 
-Consistent network updates have established semantics. Reitblatt *et al.* [4] distinguish per-packet and per-flow consistency. SWAN [5] uses scratch capacity to accommodate uncertain update ordering while avoiding congestion. Dionysus [6] dynamically schedules dependency-constrained updates rather than imposing a predetermined timing sequence. Foerster *et al.* [7] review the broader trade-offs between consistency, update speed and cost. These works motivate conservative handling of transients; the present experiment isolates the evidence available to reduce an already outstanding claim. It does not compare end-to-end update performance with those systems.
+Reitblatt *et al.* [4] distinguish per-packet and per-flow consistency during network updates. SWAN [5] reserves spare capacity to accommodate uncertainty in update order. Dionysus [6] schedules updates dynamically as their dependencies are resolved. Foerster *et al.* [7] review the trade-offs between consistency, speed and cost. Our experiment concerns one decision within an update sequence. It measures when a controller can reduce an existing claim, leaving end-to-end scheduling outside the comparison.
 
-In the IETF context, Zhao and Zhang's individual recovery-admission draft [8] already addresses outstanding claims, uncertain operations and resource reconciliation. The motivating individual draft [9] and public prototype examine old-path capacity reuse. This work extends that line through a quantitative comparison using explicitly delivered, validated backlog reports, not through a claim that reconciliation or safe capacity admission itself is new.
+Zhao and Zhang [8] address outstanding claims, uncertain operations and reconciliation after recovery. The individual Internet-Draft [9] and its accompanying prototype examine the reuse of old-path capacity. Here we quantify how the timing and validity of backlog reports affect that decision. The model introduces no PCEP extensions.
 
 ## III. Model and Admission Invariant
 
@@ -67,13 +71,13 @@ where the minimum over an empty set is infinity. Without a valid fence, $`u_i(t)
   </picture>
 </p>
 
-A missing report thus leaves its source's full cap in the sum, rather than being construed as evidence of zero residual load.
+When a source has no usable report, the controller reserves its full rate cap.
 
 *Proposition:* Under the assumptions above, admission by (3) at time $`t`$ is sufficient to avoid excess interval-average offered load for all subsequent modeled intervals while the assumptions remain true.
 
 *Proof:* Once the fence is valid, $`Q_i(k+1)=Q_i(k)-d_i(k)`$. For every received post-fence report and $`k\ge t`$, $`Q_i(k)\le Q_i(\tau)\le q_j`$. Equation (1) implies $`d_i(k)/\Delta\le u_i(t)`$ even if the actual offered rate increases between intervals. With no usable report, the enforced cap alone supplies this inequality. Adding the independent bounds gives $`B+N+\sum_i d_i(k)/\Delta\le B+N+U(t)\le C`$. No subtraction of unobserved service is needed. $`\square`$
 
-The arithmetic is elementary. Its significance is the prerequisite on evidence. The bound becomes invalid if the source inventory omits residual work, a cap ceases to be enforced, counters underestimate volume, or previously fenced actions can execute again. A new generation or resource change requires renewed accounting; the proposition does not specify revocation of an already admitted operation.
+The guarantee depends on the evidence behind each bound. An omitted source, an unenforced cap, an underestimated backlog or a command that resumes injection can invalidate it. A change of generation or resource requires the coordinator to recompute the bound. The proposition leaves open how to revoke an operation that has already started.
 
 ### C. Comparison policies
 
@@ -120,7 +124,7 @@ Each configuration uses 1,000 cases for each of seeds 2027, 2028 and 2029. Workl
 
 An exceedance occurs when the sum of continuing and old offered load, plus the admitted new demand, exceeds $`C`$. We report cases with at least one exceedance, regardless of the number of violating intervals. We record the first admission boundary $`T`$ and restricted waiting time $`W=\min(T,H)`$ with $`H=24`$ s, assigning $`W=H`$ to a case not admitted within the observation window. This includes censored cases; it does not estimate unrestricted mean time. We also record invalid claim intervals ($`U(t)`$ below actual old contribution) and delivered report counts; a bad claim does not necessarily cause capacity exceedance.
 
-The [Python implementation](recovery_evidence.py) and per-case CSV files are supplied as supplementary artifacts. Commands are in the [accompanying README](REPRODUCIBILITY.md); no commercial simulator or external data is required. Five unit tests cover non-oracle behavior, malformed/incorrect evidence, a stale-zero counterexample, monotonicity with missing reports, and paired safety/dominance over 800 additional scenario configurations. These checks do not constitute an independent implementation or a proof of measurement correctness.
+The [Python implementation](recovery_evidence.py) generates the per-case CSV files from the published seeds. The [reproduction instructions](REPRODUCIBILITY.md) describe how to run the experiments and verify the output using the Python standard library. Five tests check the separation between controller observations and simulator state, malformed reports, stale zero readings, monotonicity with missing observations, and safety and policy ordering across 800 additional paired scenarios. The tests exercise the same implementation and assume that valid observations bound the actual backlog.
 
 ## V. Results
 
@@ -136,7 +140,9 @@ The [Python implementation](recovery_evidence.py) and per-case CSV files are sup
 | VB | 0 | 0 | 1000 | 7.984 |
 | UB | 0 | 0 | 1000 | 7.972 |
 
-Table II shows that immediate release exceeded capacity in 707 of 1,000 nominal cases. The three validated rules produced no exceedance and no invalid claim interval. By keeping the full aggregate claim until both sources report zero, AD delays new demand in many cases: VB lowers mean restricted wait by 5.603 s relative to AD. However, CD already captures most of that benefit. VB improves over CD by only 0.109 s (approximately 1.35% of CD's restricted wait). The normal approximation to a paired 95% interval for $`W_{\mathrm{CD}}-W_{\mathrm{VB}}`$ is $`[0.081,0.137]`$ s, conditional on the chosen synthetic generator. The paired means in seeds 2028 and 2029 are 0.096 and 0.089 s respectively. These are not field reliability or latency estimates.
+In the nominal run, immediate release led to excess load in 707 of 1,000 cases (Table II). None of the three validated policies underestimated the residual contribution or exceeded capacity. Most of the reduction in waiting time came from releasing each source’s reservation separately. Of the 5.603 seconds saved by VB relative to AD, CD accounted for 5.494 seconds.
+
+The remaining difference between CD and VB averaged 0.109 seconds, or approximately 1.35% of the CD mean. A normal approximation gave a paired 95% interval of 0.081 to 0.137 seconds for this difference under the synthetic workload generator. The corresponding mean differences were 0.096 seconds for seed 2028 and 0.089 seconds for seed 2029.
 
 The small nominal improvement is explainable: available headroom for residual traffic is $`C-B-N=23`$ Gbit/s. One fully drained source leaves a claim of only 19 Gbit/s. For finer bounds to beat CD, both sources must still lack zero observations and the sum of quantitative bounds must be at most 23. The 5-Gbit quantizer and headroom make this a relatively narrow opportunity. The benefit should not be generalized to every demand or topology.
 
@@ -156,7 +162,9 @@ The small nominal improvement is explainable: available headroom for residual tr
 
 Table III shows sensitivity to report quality. AD, CD and VB have zero exceedance throughout all eight configurations and three seeds (72,000 evaluations of validated policies). Fast reporting decreases waiting time of all validated policies, but raises delivered observations: 47.007 reports per case versus 20.710 nominally. Slow reporting lowers that count to 8.373 and increases VB restricted wait to 11.178 s. A coarse 20-Gbit quantizer eliminates the extra advantage of VB over CD in the default cap configuration; any positive rounded observation then exceeds the corresponding source cap. When source 2 is silent, AD never admits while CD and VB admit 996 cases using information about source 1 and the retained cap of source 2. This is possible because that cap fits under the total residual headroom once sufficient evidence arrives from the visible component.
 
-UB and PA have identical exceedance cases when invalid zero reports are injected at the start. Valid policies reject wrong-generation and wrong-resource reports, preserving nominal decisions. With no trusted fence, the valid policies retain the full 38-Gbit/s bound and never admit the modeled 20-Gbit/s increment. Both optimistic policies admit immediately and every trial has an exceedance. This is a fail-closed liveness cost, not a guarantee that a system can always recover. The unchecked comparator fails by design, not because of a measured PCEP implementation defect.
+When an invalid report of zero backlog arrived at the start of a trial, UB and PA exceeded capacity in the same cases. AD, CD and VB rejected reports from the wrong generation or resource and retained their nominal decisions.
+
+Without a trusted fence, the three validated policies retained the full 38 Gbit/s claim. They deferred the 20 Gbit/s request in every trial. PA and UB admitted it immediately and exceeded capacity in every trial. The comparison illustrates the cost of waiting for evidence that may never arrive. UB is an experimental control. Its behavior cannot be attributed to an operational PCEP implementation.
 
 ![Restricted wait by new demand for AD, CD, and VB](figures/headroom.svg)
 
@@ -176,11 +184,13 @@ Synthetic distributions, source counts, horizons and cap choices are not fitted 
 
 ## VII. Conclusion
 
-Reliable old-path capacity release depends on defensible bounds for residual traffic, not solely the selected forwarding path. Under certified cessation, enforced caps and complete source accounting, delayed conservative backlog observations can justify a persistent admission bound without observing future service. In modeled workloads, component-wise drain confirmation captures most of the nominal benefit over waiting for complete drain; finer accounting helps at selected headroom values. Invalid reports and unresolved cessation expose the cost of optimistic release and the liveness cost of conservative accounting. Establishing the corresponding evidence in real networks remains the principal operational research question.
+A controller can release part of an old reservation before the last packet leaves the old path. The sufficient condition is that the sum of the residual bounds fits within the capacity left after admission. Once injection has stopped, delayed observations remain useful because the remaining backlog can only decrease. This reasoning depends on complete source coverage, truthful upper bounds and enforced rate caps.
+
+In the nominal experiment, learning which sources had drained accounted for most of the reduction in waiting time. Quantitative reports helped when the combined residual bounds fit within the available capacity before the controller could release enough whole source reservations. The unresolved operational question is whether a controller can establish those bounds at the point where traffic actually competes for capacity.
 
 ## Acknowledgment
 
-OpenAI ChatGPT assisted in generating and editing manuscript text, developing the simulation and unit tests, analyzing synthetic data, preparing tables and figures, and identifying candidate references. Results are reproducible using the supplied code and data. The author is responsible for checking the manuscript, assumptions, citations and results before submission.
+The author used OpenAI ChatGPT to draft and edit the manuscript, develop the simulator and unit tests, analyze synthetic data, prepare figures and tables, and identify candidate references. The author is responsible for the manuscript, assumptions, citations, results and interpretation.
 
 ## References
 
