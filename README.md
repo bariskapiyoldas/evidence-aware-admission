@@ -34,9 +34,12 @@ In the IETF context, Zhao and Zhang's individual recovery-admission draft [8] al
 
 Consider one directed resource and discrete intervals of duration $`\Delta=1`$ s. All rates are interval-average offered rates in Gbit/s; residual backlog is measured in Gbit. The fixed usable capacity is $`C`$, continuing load is bounded by $`B`$, and a single proposed persistent incremental demand is bounded by $`N`$. Two residual sources $`i\in\{1,2\}`$ upstream of the resource have nonnegative true backlog $`Q_i(t)`$ at the beginning of interval $`t`$. Each has an independently enforced contribution cap $`r_i`$. Let $`d_i(t)`$ denote the amount that the source offers to the resource during that interval:
 
-$$
-0\le d_i(t)\le \min\{Q_i(t),r_i\Delta\}. \tag{1}
-$$
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="figures/equation-1-dark.svg">
+    <img src="figures/equation-1-light.svg" width="480" alt="Equation 1: 0 ≤ dᵢ(t) ≤ min{Qᵢ(t), rᵢ Δ}">
+  </picture>
+</p>
 
 These sources represent outstanding work upstream, not a measured hardware output queue. Offered load may exceed resource capacity; the model does not determine packet drops or the actual service discipline of the shared resource.
 
@@ -48,15 +51,21 @@ A report $`(i,e,s,\tau,a,q)`$ contains a source, decision epoch, resource scope,
 
 Let $`\mathcal{R}_i(t)`$ contain usable reports for source $`i`$ that have arrived by $`t`$. Define
 
-$$
-u_i(t)=\min\left(r_i,\min_{j\in\mathcal{R}_i(t)}q_j/\Delta\right), \tag{2}
-$$
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="figures/equation-2-dark.svg">
+    <img src="figures/equation-2-light.svg" width="480" alt="Equation 2: uᵢ(t) = min(rᵢ, min over j ∈ ℛᵢ(t) of qⱼ / Δ)">
+  </picture>
+</p>
 
 where the minimum over an empty set is infinity. Without a valid fence, $`u_i(t)=r_i`$. The old contribution bound is $`U(t)=\sum_i u_i(t)`$, and the test is
 
-$$
-B+N+U(t)\le C. \tag{3}
-$$
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="figures/equation-3-dark.svg">
+    <img src="figures/equation-3-light.svg" width="480" alt="Equation 3: B + N + U(t) ≤ C">
+  </picture>
+</p>
 
 A missing report thus leaves its source's full cap in the sum, rather than being construed as evidence of zero residual load.
 
