@@ -3,14 +3,14 @@
 **[Barış Kapıyoldaş](https://github.com/bariskapiyoldas)** · Author and Developer  
 Independent Researcher, Türkiye · [ORCID 0009-0007-5217-6138](https://orcid.org/0009-0007-5217-6138) · <kapiyoldas.baris@gmail.com>
 
-> Edited web edition · [Original manuscript text](https://github.com/bariskapiyoldas/evidence-aware-admission/blob/8d564da2a2411a32bd2cb6d923d74c8468c30078/README.md) · Submitted to *IEEE Networking Letters* on 30 December 2026.  
+> Edited web edition · [Original article text](https://github.com/bariskapiyoldas/evidence-aware-admission/blob/8d564da2a2411a32bd2cb6d923d74c8468c30078/README.md) · Submitted to *IEEE Networking Letters* on 30 December 2026.  
 > [Code](recovery_evidence.py) · [Data](results/) · [Reproduction instructions](REPRODUCIBILITY.md) · [Software citation](CITATION.cff)
 
 ## Abstract
 
-A router can confirm a path change while packets on the old path still occupy capacity. We ask when a recovery coordinator can safely admit a new demand using delayed reports of the remaining backlog. Once all sources have stopped accepting new traffic, a conservative backlog estimate and an enforced rate cap bound each source’s future contribution, even if reports arrive out of order.
+A router can confirm a path change while packets on the old path still occupy capacity. This article examines when a recovery coordinator can safely admit a new demand using delayed reports of the remaining backlog. Once all sources have stopped accepting new traffic, a conservative backlog estimate and an enforced rate cap bound each source’s future contribution, even if reports arrive out of order.
 
-We compared five admission policies across 24,000 synthetic scenario configurations. In the nominal experiment, confirming that individual sources had drained reduced mean restricted waiting time from 13.587 to 8.093 seconds. Quantitative backlog bounds reduced it further to 7.984 seconds. The additional benefit depended on the capacity available for residual traffic. When the controller could not establish that injection had stopped, all three validated policies deferred admission throughout the observation period.
+The simulation compared five admission policies across 24,000 synthetic scenario configurations. In the nominal experiment, confirming that individual sources had drained reduced mean restricted waiting time from 13.587 to 8.093 seconds. Quantitative backlog bounds reduced it further to 7.984 seconds. The additional benefit depended on the capacity available for residual traffic. When the controller could not establish that injection had stopped, all three validated policies deferred admission throughout the observation period.
 
 **Index Terms** — Traffic engineering, network recovery, admission control, telemetry, capacity accounting, consistent network updates.
 
@@ -20,17 +20,17 @@ Consider a 100 Gbit/s link carrying 57 Gbit/s of continuing traffic and up to 38
 
 For a traffic engineering (TE) coordinator taking over during recovery, the decision turns on the 23 Gbit/s left after accounting for continuing traffic and the new request. The coordinator can admit as soon as it can establish that residual traffic will stay within that margin. Waiting for every queue to empty may postpone admission unnecessarily.
 
-We derive a sufficient condition for admission from two properties of the residual sources. Their backlogs cannot grow after injection stops, and each source has an enforced rate cap. We then evaluate the condition in a discrete-time simulation. The controller sees only reports that have arrived by the time it makes a decision. The simulator uses the underlying queues to assess that decision.
+A sufficient condition for admission follows from two properties of the residual sources. Their backlogs cannot grow after injection stops, and each source has an enforced rate cap. A discrete-time simulation evaluates this condition. The controller sees only reports that have arrived by the time it makes a decision. The simulator uses the underlying queues to assess that decision.
 
-The comparison includes two ways of confirming drain. One waits for all sources to empty. The other releases each source’s claim separately. Comparing quantitative bounds with the second policy isolates the benefit of knowing how much traffic remains. We also examine missing observations, reports from the wrong generation or link, and uncertainty about whether injection has stopped.
+The comparison includes two ways of confirming drain. One waits for all sources to empty. The other releases each source’s claim separately. Comparing quantitative bounds with the second policy isolates the benefit of knowing how much traffic remains. Additional experiments examine missing observations, reports from the wrong generation or link, and uncertainty about whether injection has stopped.
 
 ## II. Related Work
 
 RSVP-TE specifies resource reservation and make-before-break behavior [1]. Stateful PCEP supports LSP delegation and synchronization [2], [3]. A coordinator can use this state to reconstruct who controls an LSP and which resources it reserves. Inferring a bound on traffic still in flight requires additional assumptions about the implementation.
 
-Reitblatt *et al.* [4] distinguish per-packet and per-flow consistency during network updates. SWAN [5] reserves spare capacity to accommodate uncertainty in update order. Dionysus [6] schedules updates dynamically as their dependencies are resolved. Foerster *et al.* [7] review the trade-offs between consistency, speed and cost. Our experiment concerns one decision within an update sequence. It measures when a controller can reduce an existing claim, leaving end-to-end scheduling outside the comparison.
+Reitblatt *et al.* [4] distinguish per-packet and per-flow consistency during network updates. SWAN [5] reserves spare capacity to accommodate uncertainty in update order. Dionysus [6] schedules updates dynamically as their dependencies are resolved. Foerster *et al.* [7] review the trade-offs between consistency, speed and cost. The experiment isolates one decision within an update sequence. It measures when a controller can reduce an existing claim, leaving end-to-end scheduling outside the comparison.
 
-Zhao and Zhang [8] address outstanding claims, uncertain operations and reconciliation after recovery. The individual Internet-Draft [9] and its accompanying prototype examine the reuse of old-path capacity. Here we quantify how the timing and validity of backlog reports affect that decision. The model introduces no PCEP extensions.
+Zhao and Zhang [8] address outstanding claims, uncertain operations and reconciliation after recovery. The individual Internet-Draft [9] and its accompanying prototype examine the reuse of old-path capacity. The present study quantifies how the timing and validity of backlog reports affect that decision. The model introduces no PCEP extensions.
 
 ## Notation and Definitions
 
@@ -95,7 +95,7 @@ Consider one directed resource and discrete intervals of duration Δ = 1 s. All 
 
 These sources represent outstanding work upstream, not a measured hardware output queue. Offered load may exceed resource capacity; the model does not determine packet drops or the actual service discipline of the shared resource.
 
-A *fence* certifies cessation of injections into all modeled residual sources from boundary f = 0 onward, including pending actions that might otherwise reinject traffic. No replication or new residual arrival is permitted after a valid fence. We assume the source set is complete, the rate caps remain in force, and contributions refer to the same resource, direction and interval. Admission is serialized and the new demand persists. A fence is an abstract trusted input to the controller, not a mechanism constructed or authenticated by this work. Without it, the controller cannot infer cessation.
+A *fence* certifies cessation of injections into all modeled residual sources from boundary f = 0 onward, including pending actions that might otherwise reinject traffic. No replication or new residual arrival is permitted after a valid fence. The model assumes the source set is complete, the rate caps remain in force, and contributions refer to the same resource, direction and interval. Admission is serialized and the new demand persists. A fence is an abstract trusted input to the controller, not a mechanism constructed or authenticated by this work. Without it, the controller cannot infer cessation.
 
 A truthful report satisfies q ≥ Q<sub>i</sub>(τ). The controller can use a report at boundary t only after receiving it and confirming the fence. It checks that the report is authenticated, identifies a known source, matches the current epoch and resource, and carries a nonnegative estimate. The timestamps must satisfy f ≤ τ ≤ a ≤ t.
 
@@ -131,7 +131,7 @@ The guarantee depends on the evidence behind each bound. An omitted source, an u
 
 ### C. Comparison policies
 
-We evaluate five rules. All use the same B,N,C; admission becomes permanent on the first feasible boundary. All except the acknowledgement baseline receive the same report stream.
+The simulation compares five rules. All use the same B,N,C; admission becomes permanent on the first feasible boundary. All except the acknowledgement baseline receive the same report stream.
 
 - *Path acknowledgement (PA):* sets the old claim to zero at boundary zero, deliberately optimistic.
 
@@ -149,7 +149,7 @@ Because CD retains either the full cap or zero whereas VB may use a positive sma
 
 ### A. Workload and report generation
 
-The resource capacity is C = 100, B = 57, N = 20, and r<sub>1</sub> = r<sub>2</sub> = 19 Gbit/s. Each trial has 24 one-second intervals. Initial backlogs are independently sampled from integers 0 to 150 Gbit inclusive. At each step each source independently samples an integer offered service opportunity uniformly from 0 to 19 Gbit; actual contribution is the smaller of this opportunity and remaining backlog. We allow zero service in a slot: the prior observation cannot be tightened by assuming a positive depletion rate.
+The resource capacity is C = 100, B = 57, N = 20, and r<sub>1</sub> = r<sub>2</sub> = 19 Gbit/s. Each trial has 24 one-second intervals. Initial backlogs are independently sampled from integers 0 to 150 Gbit inclusive. At each step each source independently samples an integer offered service opportunity uniformly from 0 to 19 Gbit; actual contribution is the smaller of this opportunity and remaining backlog. A slot may provide zero service. Consequently, a positive depletion rate cannot be assumed when updating the bound from an earlier observation.
 
 Every reporting period, each visible source produces a backlog observation rounded upward to a multiple of g Gbit. Each observation is independently lost with probability p; surviving reports are delivered with an integer delay sampled uniformly from 0 to L intervals. Delays can cause reordering. Observations are generated before that interval's service. The simulator creates a trace containing actual contributions, scheduled reports and fence receipt. A separate controller sees reports only at delivery; reports received before fence confirmation are buffered until it arrives. It sees neither the actual contribution array nor the backlog generator's state. No queue-drain oracle is used by the validated policies.
 
@@ -172,7 +172,7 @@ Each configuration uses 1,000 cases for each of seeds 2027, 2028 and 2029. Workl
 
 ### B. Metrics and reproducibility
 
-An exceedance occurs when the sum of continuing and old offered load, plus the admitted new demand, exceeds C. We report cases with at least one exceedance, regardless of the number of violating intervals. We record the first admission boundary T and restricted waiting time W = min(T,H) with H = 24 s, assigning W = H to a case not admitted within the observation window. This includes censored cases; it does not estimate unrestricted mean time. We also record invalid claim intervals (U(t) below actual old contribution) and delivered report counts; a bad claim does not necessarily cause capacity exceedance.
+An exceedance occurs when the sum of continuing and old offered load, plus the admitted new demand, exceeds C. Each case with at least one exceedance counts once, regardless of the number of violating intervals. The simulator records the first admission boundary T and restricted waiting time W = min(T,H) with H = 24 s, assigning W = H to a case not admitted within the observation window. This includes censored cases; it does not estimate unrestricted mean time. The simulator also records invalid claim intervals (U(t) below actual old contribution) and delivered report counts. An invalid claim does not necessarily cause a capacity exceedance.
 
 The [Python implementation](recovery_evidence.py) generates the per-case CSV files from the published seeds. The [reproduction instructions](REPRODUCIBILITY.md) describe how to run the experiments and verify the output using the Python standard library. Five tests check the separation between controller observations and simulator state, malformed reports, stale zero readings, monotonicity with missing observations, and safety and policy ordering across 800 additional paired scenarios. The tests exercise the same implementation and assume that valid observations bound the actual backlog.
 
@@ -240,7 +240,7 @@ In the nominal experiment, learning which sources had drained accounted for most
 
 ## Acknowledgment
 
-The author used OpenAI ChatGPT to draft and edit the manuscript, develop the simulator and unit tests, analyze synthetic data, prepare figures and tables, and identify candidate references. The author is responsible for the manuscript, assumptions, citations, results and interpretation.
+The author used OpenAI ChatGPT to draft and edit the article, develop the simulator and unit tests, analyze synthetic data, prepare figures and tables, and identify candidate references. The author is responsible for the article, assumptions, citations, results and interpretation.
 
 ## References
 
