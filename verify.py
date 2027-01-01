@@ -4,8 +4,20 @@ from pathlib import Path
 import subprocess
 import sys
 import tempfile
+from check_results import check
 
 ROOT = Path(__file__).resolve().parent
+
+
+def manifest(records):
+    required = {"plot_results.py", "test_recovery_evidence.py", "recovery_evidence.py",
+                "sensitivity.py", "results/headroom-2027.csv"}
+    required.update(f"results/{kind}-{seed}.csv" for kind in ("cases", "summary")
+                    for seed in (2027, 2028, 2029))
+    entries = [line.split() for line in records]
+    if len(entries) != len(required) or {name for _, name in entries} != required:
+        raise ValueError("Missing, duplicate or unexpected checksum entry")
+    return entries
 
 
 def main():
@@ -16,10 +28,7 @@ def main():
                            cwd=out, check=True, stdout=subprocess.DEVNULL)
         subprocess.run([sys.executable, ROOT / "sensitivity.py"], cwd=out, check=True)
         records = (ROOT / "SHA256SUMS").read_text().splitlines()
-        if len(records) != 11:
-            raise SystemExit("Incomplete checksum manifest")
-        for record in records:
-            expected, name = record.split()
+        for expected, name in manifest(records):
             files = [out / name] if name.startswith("results/") else []
             if not name.startswith("results/cases-"):
                 files.append(ROOT / name)
@@ -27,6 +36,8 @@ def main():
                 if hashlib.sha256(path.read_bytes()).hexdigest() != expected:
                     raise SystemExit(f"Checksum mismatch for {path}")
             print("OK", name)
+        for seed in (2027, 2028, 2029):
+            check(out / "results", seed)
 
 
 if __name__ == "__main__":
