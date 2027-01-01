@@ -1,7 +1,7 @@
 # When Is Old-Path Capacity Safe to Reuse? Evidence-Aware Admission During Network Recovery
 
 **[Barış Kapıyoldaş](https://github.com/bariskapiyoldas)** · Author and Developer  
-Independent Researcher, Türkiye · <kapiyoldas.baris@gmail.com>
+Independent Researcher, Türkiye · [ORCID 0009-0007-5217-6138](https://orcid.org/0009-0007-5217-6138) · <kapiyoldas.baris@gmail.com>
 
 > Edited web edition · [Original manuscript text](https://github.com/bariskapiyoldas/evidence-aware-admission/blob/8d564da2a2411a32bd2cb6d923d74c8468c30078/README.md) · Submitted to *IEEE Networking Letters* on 30 December 2026.  
 > [Code](recovery_evidence.py) · [Data](results/) · [Reproduction instructions](REPRODUCIBILITY.md) · [Software citation](CITATION.cff)
