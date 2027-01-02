@@ -32,6 +32,10 @@ Each seed contributes 1,000 nominal cases. Subtract the validated bound (VB) wai
 
 The 2027 mean saving of 109 ms reflects earlier admission in 67 cases. The model advances in one-second steps. The mean therefore does not imply a 109 ms improvement for an individual flow. These intervals describe variability under the synthetic generator. The calculation reuses the original traces and cannot validate the traffic assumptions independently.
 
+## Supplement added after submission
+
+[Wrong evidence](supplement/false-evidence.md) measures reports and certificates that are accepted but false. It is separate from the submitted letter and from the archived checksum manifest.
+
 ## Related Work and Attribution
 
 The [original experiment archive](https://github.com/bariskapiyoldas/peaceful-routing-protocol/tree/e4233c4e2c9f931f21e1dc0d0f424f9bcf991291/research/evidence-aware-admission-2026-12-30) contains the per-case ZIP files. This standalone package preserves the archived scripts, aggregate CSV files and checksum manifest. It runs without PRP. The related [IETF Internet-Draft](https://datatracker.ietf.org/doc/draft-kapiyoldas-teas-recovery-capacity/) discusses capacity accounting during coordinator handover.
