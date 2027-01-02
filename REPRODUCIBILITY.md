@@ -34,7 +34,7 @@ The 2027 mean saving of 109 ms reflects earlier admission in 67 cases. The model
 
 ## Supplement added after submission
 
-[Wrong evidence](supplement/false-evidence.md) measures reports and certificates that are accepted but false. It is separate from the submitted letter and from the archived checksum manifest.
+[Wrong evidence](supplement/false-evidence.md) measures reports and certificates that are accepted but false, and the cost of asking for more than one confirmation. It is separate from the submitted letter and from the archived checksum manifest.
 
 ## Related Work and Attribution
 
